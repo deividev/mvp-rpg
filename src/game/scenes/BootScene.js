@@ -9,6 +9,7 @@ export class BootScene extends Phaser.Scene {
     this.createTexture('player', 0x4ecdc4, 20, 20);
     this.createTexture('npc', 0xffc857, 20, 20);
     this.createTexture('crystal', 0xb388ff, 14, 18);
+    this.createTexture('enemy', 0xff6b6b, 20, 20);
     this.createTexture('wall', 0x3a506b, 32, 32);
     this.createTexture('grass', 0x2b9348, 32, 32);
     this.createTexture('path', 0x8d6e63, 32, 32);

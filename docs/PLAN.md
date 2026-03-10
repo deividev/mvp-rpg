@@ -40,7 +40,7 @@ Dejar una primera versión jugable y empaquetable con:
 
 ## Pendientes intencionales para mañana
 - sprites/tiles reales,
-- combate,
+- ampliar combate (habilidades, varios enemigos, objetos),
 - guardado,
 - más escenas,
 - audio real,

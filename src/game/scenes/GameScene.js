@@ -1,3 +1,5 @@
+import { CombatSystem } from '../combat/CombatSystem';
+import { createPlayerCombatant, createSlimeCombatant } from '../combat/combatFactory';
 import { createHud } from '../ui/createHud';
 
 const TILE = 32;
@@ -13,7 +15,7 @@ const MAP = [
   'WGGGPPPPNPPPPPPGGGW~~~WGGGGW',
   'WGGGGGGGGGGGGPPGGGW~~~WGGGGW',
   'WGGGGGGGGGGGGPPGGGWWCWWGGGGW',
-  'WGGGGGGGGGGGGPPGGGGGGGGGGGGW',
+  'WGGGGGGGGGGGGPPGGGGGGGEGGGGW',
   'WGGGGGGGGGGGGPPPPPPPPPGGGGGW',
   'WGGGGGGGGGGGGGGGGGGGGPGGGGGW',
   'WGGGGGGGGGGGGGGGGGGGGPGGGGGW',
@@ -30,6 +32,11 @@ export class GameScene extends Phaser.Scene {
     this.hasCrystal = false;
     this.dialogOpen = false;
     this.nearTarget = null;
+    this.isInCombat = false;
+    this.defeatedEnemies = new Set();
+    this.playerCombatant = createPlayerCombatant();
+    this.combatSystem = null;
+    this.combatEnemySprite = null;
 
     this.cameras.main.setBounds(0, 0, MAP[0].length * TILE, MAP.length * TILE);
     this.physics.world.setBounds(0, 0, MAP[0].length * TILE, MAP.length * TILE);
@@ -37,6 +44,7 @@ export class GameScene extends Phaser.Scene {
     this.walls = this.physics.add.staticGroup();
     this.crystalGroup = this.physics.add.staticGroup();
     this.npcGroup = this.physics.add.staticGroup();
+    this.enemyGroup = this.physics.add.staticGroup();
     this.createMap();
 
     this.player = this.physics.add.sprite(4 * TILE, 10 * TILE, 'player');
@@ -50,10 +58,16 @@ export class GameScene extends Phaser.Scene {
     this.crystal = this.crystalGroup.create(20 * TILE + 16, 10 * TILE + 16, 'crystal');
     this.crystal.setData('id', 'crystal');
 
+    this.trainingSlime = this.enemyGroup.create(22 * TILE + 16, 11 * TILE + 16, 'enemy');
+    this.trainingSlime.setData('id', 'training-slime');
+    this.trainingSlime.setData('label', 'Slime verde');
+    this.trainingSlime.body.setSize(18, 18).setOffset(1, 1);
+
     this.physics.add.collider(this.player, this.walls);
 
     this.hud = createHud(this);
     this.updateStatus();
+    this.updateHelpText();
 
     this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
     this.cameras.main.setZoom(1.4);
@@ -72,8 +86,8 @@ export class GameScene extends Phaser.Scene {
       escape: Phaser.Input.Keyboard.KeyCodes.ESC,
     });
 
-    this.input.keyboard.on('keydown-E', () => this.handleInteraction());
-    this.input.keyboard.on('keydown-SPACE', () => this.handleInteraction());
+    this.input.keyboard.on('keydown-E', () => this.handlePrimaryAction());
+    this.input.keyboard.on('keydown-SPACE', () => this.handlePrimaryAction());
     this.input.keyboard.on('keydown-ESC', () => this.closeDialog());
 
     this.showIntro();
@@ -86,7 +100,7 @@ export class GameScene extends Phaser.Scene {
         const y = rowIndex * TILE + 16;
 
         let texture = 'grass';
-        if (cell === 'P' || cell === 'N' || cell === 'C') texture = 'path';
+        if (cell === 'P' || cell === 'N' || cell === 'C' || cell === 'E') texture = 'path';
         if (cell === '~') texture = 'water';
         if (cell === 'B' || cell === 'W') texture = 'wall';
 
@@ -101,7 +115,16 @@ export class GameScene extends Phaser.Scene {
 
   showIntro() {
     this.dialogOpen = true;
-    this.hud.showDialog('Has llegado al Campamento Niebla. El guardián busca un cristal de energía perdido al este. Acércate y pulsa E.');
+    this.hud.showDialog('Has llegado al Campamento Niebla. El guardián busca un cristal de energía perdido al este. También hay un slime rondando la ruta. Acércate y pulsa E.');
+  }
+
+  handlePrimaryAction() {
+    if (this.isInCombat) {
+      this.handleCombatAction();
+      return;
+    }
+
+    this.handleInteraction();
   }
 
   handleInteraction() {
@@ -115,9 +138,123 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    if (this.nearTarget === 'training-slime') {
+      this.startCombatEncounter();
+      return;
+    }
+
     if (this.dialogOpen) {
       this.closeDialog();
     }
+  }
+
+  handleCombatAction() {
+    if (!this.combatSystem || !this.combatSystem.isPlayersTurn()) {
+      return;
+    }
+
+    const target = this.combatSystem.enemies.find((enemy) => enemy.isAlive);
+
+    if (!target) return;
+
+    const result = this.combatSystem.performAttack(this.playerCombatant.id, target.id);
+    this.applyCombatSnapshot(result);
+
+    if (!result.finished) {
+      this.time.delayedCall(380, () => {
+        const enemyResult = this.combatSystem.performEnemyTurn();
+        this.applyCombatSnapshot(enemyResult);
+      });
+    }
+  }
+
+  startCombatEncounter() {
+    if (!this.trainingSlime?.active || this.isInCombat) return;
+
+    this.isInCombat = true;
+    this.dialogOpen = false;
+    this.hud.hideDialog();
+    this.combatEnemySprite = this.trainingSlime;
+    this.combatSystem = new CombatSystem({
+      player: this.playerCombatant,
+      enemies: [createSlimeCombatant()],
+    });
+
+    this.player.setTint(0xffffff);
+    this.trainingSlime.setTint(0xff9f9f);
+    this.applyCombatSnapshot(this.combatSystem.createSnapshot());
+  }
+
+  applyCombatSnapshot(snapshot) {
+    this.playerCombatant.currentHp = snapshot.player.currentHp;
+    this.playerCombatant.isAlive = snapshot.player.isAlive;
+
+    this.updateCombatHud(snapshot);
+    this.updateStatus();
+    this.updateHelpText();
+
+    if (!snapshot.finished) {
+      return;
+    }
+
+    if (snapshot.winner === 'player') {
+      this.finishCombatVictory();
+      return;
+    }
+
+    this.finishCombatDefeat();
+  }
+
+  finishCombatVictory() {
+    this.isInCombat = false;
+    this.defeatedEnemies.add('training-slime');
+
+    if (this.combatEnemySprite?.active) {
+      this.combatEnemySprite.destroy();
+    }
+
+    this.combatEnemySprite = null;
+    this.combatSystem = null;
+    this.hud.showDialog('Has derrotado al slime verde. Ya existe el flujo base de combate para escalar a habilidades, varios enemigos e inventario.');
+    this.dialogOpen = true;
+    this.hud.hideCombat();
+    this.updateStatus();
+    this.updateHelpText();
+    this.cameras.main.shake(180, 0.004);
+  }
+
+  finishCombatDefeat() {
+    this.isInCombat = false;
+    this.playerCombatant.currentHp = this.playerCombatant.stats.maxHp;
+    this.playerCombatant.isAlive = true;
+    this.player.setPosition(4 * TILE, 10 * TILE);
+    this.player.setVelocity(0, 0);
+    this.combatEnemySprite?.clearTint();
+    this.combatEnemySprite = null;
+    this.combatSystem = null;
+    this.hud.hideCombat();
+    this.hud.showDialog('El slime te ha derrotado. Vuelves al campamento para reintentarlo.');
+    this.dialogOpen = true;
+    this.updateStatus();
+    this.updateHelpText();
+    this.cameras.main.flash(250, 255, 80, 80);
+  }
+
+  updateCombatHud(snapshot) {
+    const enemy = snapshot.enemies[0];
+    const actionText = snapshot.finished
+      ? 'Combate resuelto.'
+      : snapshot.activeCombatant?.team === 'player'
+        ? 'Acción disponible: ATACAR (E / ESPACIO)'
+        : 'Turno enemigo...';
+
+    this.hud.showCombat([
+      'COMBATE',
+      `${snapshot.player.name}: ${snapshot.player.currentHp}/${snapshot.player.stats.maxHp} HP`,
+      `${enemy.name}: ${enemy.currentHp}/${enemy.stats.maxHp} HP`,
+      actionText,
+      ...snapshot.log,
+    ].join('\n'));
   }
 
   interactGuardian() {
@@ -125,26 +262,28 @@ export class GameScene extends Phaser.Scene {
 
     if (this.questState === 'not-started') {
       this.questState = 'started';
-      this.hud.showDialog('Guardián: Necesito el cristal azul del bosque. Está junto al agua del este. Tráemelo y abriré la ruta del campamento.');
+      this.hud.showDialog('Guardián: Necesito el cristal azul del bosque. Está junto al agua del este. Cuidado con el slime. Tráemelo y abriré la ruta del campamento.');
       this.updateStatus();
+      this.updateHelpText();
       return;
     }
 
     if (this.questState === 'started' && !this.hasCrystal) {
-      this.hud.showDialog('Guardián: Sigue el camino hacia el este. Lo verás brillando junto al agua.');
+      this.hud.showDialog('Guardián: Sigue el camino hacia el este. Lo verás brillando junto al agua. Si el slime te corta el paso, ataca primero.');
       return;
     }
 
     if (this.questState === 'started' && this.hasCrystal) {
       this.questState = 'completed';
       this.hasCrystal = false;
-      this.hud.showDialog('Guardián: Perfecto. El campamento vuelve a tener energía. Misión completada. Mañana aquí puede empezar el combate o la siguiente zona.');
+      this.hud.showDialog('Guardián: Perfecto. El campamento vuelve a tener energía. Misión completada. Ahora la base también soporta combate escalable.');
       this.updateStatus();
+      this.updateHelpText();
       this.spawnCelebration();
       return;
     }
 
-    this.hud.showDialog('Guardián: Gracias otra vez. La vertical slice ya tiene un bucle básico funcional.');
+    this.hud.showDialog('Guardián: Buen trabajo. El siguiente paso natural es añadir habilidades, más enemigos y botín.');
   }
 
   collectCrystal() {
@@ -153,6 +292,7 @@ export class GameScene extends Phaser.Scene {
     this.dialogOpen = true;
     this.hud.showDialog('Has recogido el cristal de energía. Vuelve con el guardián.');
     this.updateStatus();
+    this.updateHelpText();
     this.cameras.main.flash(250, 120, 200, 255);
   }
 
@@ -170,8 +310,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   closeDialog() {
+    if (this.isInCombat) return;
     this.dialogOpen = false;
     this.hud.hideDialog();
+    this.updateHelpText();
   }
 
   updateStatus() {
@@ -179,8 +321,29 @@ export class GameScene extends Phaser.Scene {
       'Zona: Campamento Niebla',
       `Misión: ${this.getQuestLabel()}`,
       `Cristal: ${this.hasCrystal ? 'Sí' : 'No'}`,
+      `Vida: ${this.playerCombatant.currentHp}/${this.playerCombatant.stats.maxHp}`,
+      `Enemigo: ${this.defeatedEnemies.has('training-slime') ? 'Slime derrotado' : 'Slime activo'}`,
     ];
     this.hud.setStatus(lines.join('\n'));
+  }
+
+  updateHelpText() {
+    if (this.isInCombat) {
+      this.hud.setHelp('Combate: E / ESPACIO para atacar');
+      return;
+    }
+
+    if (this.nearTarget === 'training-slime') {
+      this.hud.setHelp('Slime detectado: E / ESPACIO para iniciar combate');
+      return;
+    }
+
+    if (this.dialogOpen) {
+      this.hud.setHelp('Diálogo: E / ESPACIO para continuar · ESC para cerrar');
+      return;
+    }
+
+    this.hud.setHelp('Mover: WASD / flechas · Interactuar: E o ESPACIO');
   }
 
   getQuestLabel() {
@@ -193,8 +356,15 @@ export class GameScene extends Phaser.Scene {
   refreshNearbyTarget() {
     this.nearTarget = null;
 
+    if (this.isInCombat) return;
+
     if (Phaser.Math.Distance.Between(this.player.x, this.player.y, this.guardian.x, this.guardian.y) < 36) {
       this.nearTarget = 'guardian';
+      return;
+    }
+
+    if (this.trainingSlime?.active && Phaser.Math.Distance.Between(this.player.x, this.player.y, this.trainingSlime.x, this.trainingSlime.y) < 34) {
+      this.nearTarget = 'training-slime';
       return;
     }
 
@@ -205,8 +375,9 @@ export class GameScene extends Phaser.Scene {
 
   update() {
     this.refreshNearbyTarget();
+    this.updateHelpText();
 
-    const speed = this.dialogOpen ? 0 : 150;
+    const speed = this.dialogOpen || this.isInCombat ? 0 : 150;
     let velocityX = 0;
     let velocityY = 0;
 
@@ -218,6 +389,11 @@ export class GameScene extends Phaser.Scene {
 
     this.player.setVelocity(velocityX, velocityY);
     this.player.body.velocity.normalize().scale(speed);
+
+    if (this.isInCombat) {
+      this.player.setTint(0xffe66d);
+      return;
+    }
 
     if (velocityX !== 0 || velocityY !== 0) {
       this.player.setTint(this.hasCrystal ? 0xb388ff : 0xffffff);

@@ -8,7 +8,9 @@ Vertical slice mínima de un RPG 2D orientado a **web + Electron**.
 - colisiones con obstáculos y agua,
 - 1 NPC (guardián) con diálogo contextual,
 - mini misión real: recoger un cristal y devolverlo,
-- HUD básica con estado de misión,
+- sistema de combate básico por turnos con stats reutilizables,
+- 1 enemigo inicial (`Slime verde`),
+- HUD básica de misión + combate,
 - ejecución en navegador y escritorio.
 
 ## Stack
@@ -53,20 +55,26 @@ Si mañana se hace desde Windows, debería generar instalador NSIS con los ajust
 
 ## Controles
 - **WASD** o **flechas**: mover
-- **E** o **ESPACIO**: interactuar / avanzar diálogo
+- **E** o **ESPACIO**: interactuar / avanzar diálogo / atacar en combate
 - **ESC**: cerrar diálogo
 
 ## Loop jugable actual
 1. Llegas al campamento.
 2. Hablas con el guardián.
-3. Buscas el cristal al este, junto al agua.
-4. Lo recoges.
-5. Vuelves con el guardián y completas la misión.
+3. Avanzas al este y puedes enfrentarte al `Slime verde`.
+4. Buscas el cristal junto al agua.
+5. Lo recoges.
+6. Vuelves con el guardián y completas la misión.
 
 ## Estructura
 ```text
 src/
   game/
+    combat/
+      CombatSystem.js
+      combatFactory.js
+      combatMath.js
+      combatModels.js
     scenes/
       BootScene.js
       GameScene.js
@@ -77,13 +85,15 @@ electron/
   main.cjs
 docs/
   PLAN.md
+  COMBAT-SYSTEM.md
 ```
 
 ## Siguiente iteración recomendada
 - tiles/sprites reales,
 - audio y FX,
-- combate básico,
+- habilidades/acciones adicionales de combate,
 - inventario simple,
+- varios enemigos/encuentros,
 - transición a segunda zona,
 - guardado local,
 - icono/app metadata para build Steam/Windows.
