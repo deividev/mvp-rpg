@@ -1,16 +1,16 @@
-import Phaser from 'phaser';
-import { BootScene } from './game/scenes/BootScene';
-import { GameScene } from './game/scenes/GameScene';
+import Phaser from "phaser";
+import { BootScene } from "./game/scenes/BootScene";
+import { GameScene } from "./game/scenes/GameScene";
 
 const config = {
   type: Phaser.AUTO,
-  parent: 'app',
-  width: 960,
-  height: 540,
+  parent: "app",
+  width: 896,
+  height: 512,
   pixelArt: true,
-  backgroundColor: '#081018',
+  backgroundColor: "#081018",
   physics: {
-    default: 'arcade',
+    default: "arcade",
     arcade: {
       gravity: { y: 0 },
       debug: false,
@@ -18,7 +18,7 @@ const config = {
   },
   scale: {
     mode: Phaser.Scale.FIT,
-    autoCenter: Phaser.Scale.CENTER_BOTH,
+    autoCenter: Phaser.Scale.NO_CENTER,
   },
   scene: [BootScene, GameScene],
 };

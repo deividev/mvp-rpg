@@ -21,6 +21,8 @@ const MAP = [
   'WGGGGGGGGGGGGGGGGGGGGPGGGGGW',
   'WWWWWWWWWWWWWWWWWWWWWWWWWWWW'
 ];
+const WORLD_WIDTH = MAP[0].length * TILE;
+const WORLD_HEIGHT = MAP.length * TILE;
 
 export class GameScene extends Phaser.Scene {
   constructor() {
@@ -38,8 +40,8 @@ export class GameScene extends Phaser.Scene {
     this.combatSystem = null;
     this.combatEnemySprite = null;
 
-    this.cameras.main.setBounds(0, 0, MAP[0].length * TILE, MAP.length * TILE);
-    this.physics.world.setBounds(0, 0, MAP[0].length * TILE, MAP.length * TILE);
+    this.cameras.main.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    this.physics.world.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 
     this.walls = this.physics.add.staticGroup();
     this.crystalGroup = this.physics.add.staticGroup();
@@ -70,7 +72,8 @@ export class GameScene extends Phaser.Scene {
     this.updateHelpText();
 
     this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
-    this.cameras.main.setZoom(1.4);
+    this.cameras.main.roundPixels = true;
+    this.cameras.main.setZoom(1);
 
     this.keys = this.input.keyboard.addKeys({
       up: Phaser.Input.Keyboard.KeyCodes.W,
@@ -128,6 +131,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   handleInteraction() {
+    if (this.dialogOpen) {
+      this.closeDialog();
+      return;
+    }
+
     if (this.nearTarget === 'guardian') {
       this.interactGuardian();
       return;
@@ -142,10 +150,6 @@ export class GameScene extends Phaser.Scene {
       this.startCombatEncounter();
       return;
     }
-
-    if (this.dialogOpen) {
-      this.closeDialog();
-    }
   }
 
   handleCombatAction() {
@@ -159,13 +163,6 @@ export class GameScene extends Phaser.Scene {
 
     const result = this.combatSystem.performAttack(this.playerCombatant.id, target.id);
     this.applyCombatSnapshot(result);
-
-    if (!result.finished) {
-      this.time.delayedCall(380, () => {
-        const enemyResult = this.combatSystem.performEnemyTurn();
-        this.applyCombatSnapshot(enemyResult);
-      });
-    }
   }
 
   startCombatEncounter() {
@@ -186,6 +183,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   applyCombatSnapshot(snapshot) {
+    if (!this.combatSystem) return;
+
     this.playerCombatant.currentHp = snapshot.player.currentHp;
     this.playerCombatant.isAlive = snapshot.player.isAlive;
 
@@ -194,6 +193,16 @@ export class GameScene extends Phaser.Scene {
     this.updateHelpText();
 
     if (!snapshot.finished) {
+      if (!this.combatSystem.isPlayersTurn()) {
+        this.time.delayedCall(380, () => {
+          if (!this.combatSystem || this.combatSystem.finished || this.combatSystem.isPlayersTurn()) {
+            return;
+          }
+
+          const enemyResult = this.combatSystem.performEnemyTurn();
+          this.applyCombatSnapshot(enemyResult);
+        });
+      }
       return;
     }
 
