@@ -1,4 +1,8 @@
-export function createHud(scene) {
+// Re-export from hudController so existing imports keep working.
+export { createHudController as createHud } from './hudController.js';
+
+// Legacy stub kept for reference – do not use directly.
+function _createHud_legacy(scene) {
   const getViewportSize = () => ({
     width: scene.scale.gameSize.width,
     height: scene.scale.gameSize.height,
@@ -19,46 +23,62 @@ export function createHud(scene) {
     };
   };
 
-  const statusText = scene.add.text(18, 18, '', {
-    fontFamily: 'monospace',
-    fontSize: '14px',
-    color: '#d9f9ff',
-    wordWrap: { width: 320 },
-  }).setScrollFactor(0).setDepth(20);
+  const statusText = scene.add
+    .text(18, 18, "", {
+      fontFamily: "monospace",
+      fontSize: "14px",
+      color: "#d9f9ff",
+      wordWrap: { width: 320 },
+    })
+    .setScrollFactor(0)
+    .setDepth(20);
 
-  const combatBox = scene.add.rectangle(760, 100, 360, 150, 0x081018, 0.9)
+  const combatBox = scene.add
+    .rectangle(760, 100, 360, 150, 0x081018, 0.9)
     .setStrokeStyle(2, 0xff6b6b)
     .setScrollFactor(0)
     .setDepth(20)
     .setVisible(false);
 
-  const combatText = scene.add.text(600, 42, '', {
-    fontFamily: 'monospace',
-    fontSize: '13px',
-    color: '#ffe9e3',
-    wordWrap: { width: 280 },
-    lineSpacing: 6,
-  }).setScrollFactor(0).setDepth(21).setVisible(false);
+  const combatText = scene.add
+    .text(600, 42, "", {
+      fontFamily: "monospace",
+      fontSize: "13px",
+      color: "#ffe9e3",
+      wordWrap: { width: 280 },
+      lineSpacing: 6,
+    })
+    .setScrollFactor(0)
+    .setDepth(21)
+    .setVisible(false);
 
-  const dialogBox = scene.add.rectangle(480, 470, 900, 110, 0x081018, 0.88)
+  const dialogBox = scene.add
+    .rectangle(480, 470, 900, 110, 0x081018, 0.88)
     .setStrokeStyle(2, 0x4ecdc4)
     .setScrollFactor(0)
     .setDepth(20)
     .setVisible(false);
 
-  const dialogText = scene.add.text(70, 430, '', {
-    fontFamily: 'monospace',
-    fontSize: '16px',
-    color: '#f7fff7',
-    wordWrap: { width: 820 },
-    lineSpacing: 6,
-  }).setScrollFactor(0).setDepth(21).setVisible(false);
+  const dialogText = scene.add
+    .text(70, 430, "", {
+      fontFamily: "monospace",
+      fontSize: "16px",
+      color: "#f7fff7",
+      wordWrap: { width: 820 },
+      lineSpacing: 6,
+    })
+    .setScrollFactor(0)
+    .setDepth(21)
+    .setVisible(false);
 
-  const helpText = scene.add.text(18, 510, 'Mover: WASD / flechas · Interactuar: E o ESPACIO', {
-    fontFamily: 'monospace',
-    fontSize: '13px',
-    color: '#7bdff2',
-  }).setScrollFactor(0).setDepth(20);
+  const helpText = scene.add
+    .text(18, 510, "Mover: WASD / flechas · Interactuar: E o ESPACIO", {
+      fontFamily: "monospace",
+      fontSize: "13px",
+      color: "#7bdff2",
+    })
+    .setScrollFactor(0)
+    .setDepth(20);
 
   const updateLayout = () => {
     const frame = getSafeFrame();
@@ -78,7 +98,10 @@ export function createHud(scene) {
     combatBox.setPosition(combatX, combatY);
     combatBox.setSize(combatWidth, combatHeight);
 
-    combatText.setPosition(combatX - combatWidth / 2 + 14, combatY - combatHeight / 2 + 10);
+    combatText.setPosition(
+      combatX - combatWidth / 2 + 14,
+      combatY - combatHeight / 2 + 10,
+    );
     combatText.setWordWrapWidth(combatWidth - 28);
 
     const dialogWidth = Math.max(260, Math.floor(safeWidth - sidePadding * 2));
@@ -88,15 +111,21 @@ export function createHud(scene) {
     dialogBox.setPosition(dialogX, dialogY);
     dialogBox.setSize(dialogWidth, dialogHeight);
 
-    dialogText.setPosition(dialogX - dialogWidth / 2 + 14, dialogY - dialogHeight / 2 + 10);
+    dialogText.setPosition(
+      dialogX - dialogWidth / 2 + 14,
+      dialogY - dialogHeight / 2 + 10,
+    );
     dialogText.setWordWrapWidth(dialogWidth - 28);
 
-    helpText.setPosition(frame.x + sidePadding, frame.y + safeHeight - bottomPadding - 18);
+    helpText.setPosition(
+      frame.x + sidePadding,
+      frame.y + safeHeight - bottomPadding - 18,
+    );
     helpText.setWordWrapWidth(safeWidth - sidePadding * 2);
   };
 
   updateLayout();
-  scene.scale.on('resize', () => {
+  scene.scale.on("resize", () => {
     updateLayout();
   });
 
@@ -112,7 +141,7 @@ export function createHud(scene) {
     hideCombat() {
       combatBox.setVisible(false);
       combatText.setVisible(false);
-      combatText.setText('');
+      combatText.setText("");
     },
     showDialog(text) {
       dialogBox.setVisible(true);
@@ -122,7 +151,7 @@ export function createHud(scene) {
     hideDialog() {
       dialogBox.setVisible(false);
       dialogText.setVisible(false);
-      dialogText.setText('');
+      dialogText.setText("");
     },
     setHelp(text) {
       helpText.setText(text);
