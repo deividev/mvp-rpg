@@ -1,6 +1,12 @@
-import { createPanel } from './createPanel.js';
-import { onResize } from './layoutService.js';
-import { UI_COLOR, UI_FONT, UI_PADDING, UI_VARIANT, UI_DEPTH } from './uiTheme.js';
+import { createPanel } from "./createPanel.js";
+import { onResize } from "./layoutService.js";
+import {
+  UI_COLOR,
+  UI_FONT,
+  UI_PADDING,
+  UI_VARIANT,
+  UI_DEPTH,
+} from "./uiTheme.js";
 
 /**
  * Creates a HUD controller that owns all overlay elements (status, help bar,
@@ -14,7 +20,7 @@ import { UI_COLOR, UI_FONT, UI_PADDING, UI_VARIANT, UI_DEPTH } from './uiTheme.j
 export function createHudController(scene) {
   // ── Always-visible elements ────────────────────────────────────────────────
   const statusText = scene.add
-    .text(0, 0, '', {
+    .text(0, 0, "", {
       fontFamily: UI_FONT.family,
       fontSize: UI_FONT.sizeStatus,
       color: UI_COLOR.textStatus,
@@ -24,7 +30,7 @@ export function createHudController(scene) {
     .setDepth(UI_DEPTH.text);
 
   const helpText = scene.add
-    .text(0, 0, '', {
+    .text(0, 0, "", {
       fontFamily: UI_FONT.family,
       fontSize: UI_FONT.sizeHelp,
       color: UI_COLOR.textHelp,
@@ -33,8 +39,14 @@ export function createHudController(scene) {
     .setDepth(UI_DEPTH.text);
 
   // ── Contextual panels (hidden until triggered) ─────────────────────────────
-  const dialogPanel = createPanel(scene, { ...UI_VARIANT.dialog, visible: false });
-  const combatPanel = createPanel(scene, { ...UI_VARIANT.combat, visible: false });
+  const dialogPanel = createPanel(scene, {
+    ...UI_VARIANT.dialog,
+    visible: false,
+  });
+  const combatPanel = createPanel(scene, {
+    ...UI_VARIANT.combat,
+    visible: false,
+  });
 
   // ── Layout ─────────────────────────────────────────────────────────────────
   const applyLayout = (frame) => {

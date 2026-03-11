@@ -1,5 +1,5 @@
 // Re-export from hudController so existing imports keep working.
-export { createHudController as createHud } from './hudController.js';
+export { createHudController as createHud } from "./hudController.js";
 
 // Legacy stub kept for reference – do not use directly.
 function _createHud_legacy(scene) {

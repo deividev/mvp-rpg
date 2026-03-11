@@ -7,7 +7,7 @@
  */
 export function createGameState(initial = {}) {
   const state = {
-    questState: initial.questState ?? 'not-started',
+    questState: initial.questState ?? "not-started",
     hasCrystal: initial.hasCrystal ?? false,
     defeatedEnemies: new Set(initial.defeatedEnemies ?? []),
   };

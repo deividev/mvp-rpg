@@ -18,15 +18,15 @@ export function createMapFromAscii(scene, map, tileSize, textureMap) {
   const half = tileSize / 2;
 
   map.forEach((row, rowIndex) => {
-    row.split('').forEach((cell, colIndex) => {
+    row.split("").forEach((cell, colIndex) => {
       const x = colIndex * tileSize + half;
       const y = rowIndex * tileSize + half;
-      const texture = textureMap[cell] ?? textureMap._default ?? 'grass';
+      const texture = textureMap[cell] ?? textureMap._default ?? "grass";
 
       scene.add.image(x, y, texture).setDepth(0);
 
       if (textureMap._solid?.includes(cell)) {
-        walls.create(x, y, 'wall').setVisible(false).refreshBody();
+        walls.create(x, y, "wall").setVisible(false).refreshBody();
       }
     });
   });
@@ -45,7 +45,12 @@ export function createMapFromAscii(scene, map, tileSize, textureMap) {
 export function detectNearbyTarget(origin, targets) {
   for (const { sprite, id, distance } of targets) {
     if (!sprite?.active) continue;
-    const dist = Phaser.Math.Distance.Between(origin.x, origin.y, sprite.x, sprite.y);
+    const dist = Phaser.Math.Distance.Between(
+      origin.x,
+      origin.y,
+      sprite.x,
+      sprite.y,
+    );
     if (dist < distance) return id;
   }
   return null;
@@ -61,7 +66,7 @@ export function detectNearbyTarget(origin, targets) {
  */
 export function createStaticColliders(scene, positions) {
   const group = scene.physics.add.staticGroup();
-  positions.forEach(({ x, y, key = 'wall' }) => {
+  positions.forEach(({ x, y, key = "wall" }) => {
     group.create(x, y, key).setVisible(false).refreshBody();
   });
   return group;

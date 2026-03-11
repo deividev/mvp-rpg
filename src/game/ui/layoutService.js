@@ -30,5 +30,5 @@ export function getSafeFrame(scene) {
  */
 export function onResize(scene, callback) {
   callback(getSafeFrame(scene));
-  scene.scale.on('resize', () => callback(getSafeFrame(scene)));
+  scene.scale.on("resize", () => callback(getSafeFrame(scene)));
 }

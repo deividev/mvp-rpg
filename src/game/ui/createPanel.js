@@ -1,4 +1,4 @@
-import { UI_DEPTH, UI_FONT, UI_COLOR, UI_PADDING } from './uiTheme.js';
+import { UI_DEPTH, UI_FONT, UI_COLOR, UI_PADDING } from "./uiTheme.js";
 
 /**
  * Generic panel factory.  Creates a rounded rectangle + text object pair that
@@ -18,19 +18,22 @@ import { UI_DEPTH, UI_FONT, UI_COLOR, UI_PADDING } from './uiTheme.js';
  * @param {number}  [opts.depth]
  * @param {boolean} [opts.visible=false]
  */
-export function createPanel(scene, {
-  x = 0,
-  y = 0,
-  width = 300,
-  height = 120,
-  borderColor = UI_COLOR.borderDialog,
-  bgColor = UI_COLOR.panelBg,
-  bgAlpha = UI_COLOR.panelBgAlpha,
-  textColor = UI_COLOR.textDialog,
-  fontSize = UI_FONT.sizeDialog,
-  depth = UI_DEPTH.panel,
-  visible = false,
-} = {}) {
+export function createPanel(
+  scene,
+  {
+    x = 0,
+    y = 0,
+    width = 300,
+    height = 120,
+    borderColor = UI_COLOR.borderDialog,
+    bgColor = UI_COLOR.panelBg,
+    bgAlpha = UI_COLOR.panelBgAlpha,
+    textColor = UI_COLOR.textDialog,
+    fontSize = UI_FONT.sizeDialog,
+    depth = UI_DEPTH.panel,
+    visible = false,
+  } = {},
+) {
   const box = scene.add
     .rectangle(x, y, width, height, bgColor, bgAlpha)
     .setStrokeStyle(2, borderColor)
@@ -42,7 +45,7 @@ export function createPanel(scene, {
     .text(
       x - width / 2 + UI_PADDING.inner,
       y - height / 2 + UI_PADDING.inner,
-      '',
+      "",
       {
         fontFamily: UI_FONT.family,
         fontSize,
@@ -67,7 +70,7 @@ export function createPanel(scene, {
     hide() {
       box.setVisible(false);
       txt.setVisible(false);
-      txt.setText('');
+      txt.setText("");
     },
 
     /**

@@ -10,12 +10,12 @@
  *   3. Placing the sprite in the scene (no logic changes needed).
  */
 export const ENCOUNTERS = {
-  'training-slime': {
-    id: 'training-slime',
-    enemyTypes: ['slime-verde'],
+  "training-slime": {
+    id: "training-slime",
+    enemyTypes: ["slime-verde"],
     victoryText:
-      'Has derrotado al slime verde. Ya existe el flujo base de combate para escalar a habilidades, varios enemigos e inventario.',
+      "Has derrotado al slime verde. Ya existe el flujo base de combate para escalar a habilidades, varios enemigos e inventario.",
     defeatText:
-      'El slime te ha derrotado. Vuelves al campamento para reintentarlo.',
+      "El slime te ha derrotado. Vuelves al campamento para reintentarlo.",
   },
 };

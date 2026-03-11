@@ -1,12 +1,22 @@
 import { CombatSystem } from "../combat/CombatSystem";
-import { createPlayerCombatant, createCombatantsByTypes } from "../combat/combatFactory";
+import {
+  createPlayerCombatant,
+  createCombatantsByTypes,
+} from "../combat/combatFactory";
 import { ENCOUNTERS } from "../combat/encounterData";
 import { snapshotToHudText, buildStatusText } from "../combat/combatPresenter";
 import { createHud } from "../ui/createHud";
 import { createGameState } from "../state/gameState";
 import { createMapFromAscii, detectNearbyTarget } from "../utils/sceneUtils";
 import { createInteractionResolver } from "../utils/interactionResolver";
-import { TILE, GAME_WIDTH, GAME_HEIGHT, PLAYER_SPEED, CAMERA_LERP, INTERACTION_DISTANCE } from "../config/gameConfig";
+import {
+  TILE,
+  GAME_WIDTH,
+  GAME_HEIGHT,
+  PLAYER_SPEED,
+  CAMERA_LERP,
+  INTERACTION_DISTANCE,
+} from "../config/gameConfig";
 
 const MAP = [
   "WWWWWWWWWWWWWWWWWWWWWWWWWWWW",
@@ -28,9 +38,13 @@ const MAP = [
 ];
 
 const TEXTURE_MAP = {
-  P: "path", N: "path", C: "path", E: "path",
+  P: "path",
+  N: "path",
+  C: "path",
+  E: "path",
   "~": "water",
-  B: "wall", W: "wall",
+  B: "wall",
+  W: "wall",
   _default: "grass",
   _solid: ["B", "W", "~"],
 };
@@ -68,10 +82,18 @@ export class GameScene extends Phaser.Scene {
     this.guardian.setData("id", "guardian");
     this.guardian.body.setSize(18, 18).setOffset(1, 1);
 
-    this.crystal = this.crystalGroup.create(20 * TILE + 16, 10 * TILE + 16, "crystal");
+    this.crystal = this.crystalGroup.create(
+      20 * TILE + 16,
+      10 * TILE + 16,
+      "crystal",
+    );
     this.crystal.setData("id", "crystal");
 
-    this.trainingSlime = this.enemyGroup.create(22 * TILE + 16, 11 * TILE + 16, "enemy");
+    this.trainingSlime = this.enemyGroup.create(
+      22 * TILE + 16,
+      11 * TILE + 16,
+      "enemy",
+    );
     this.trainingSlime.setData("id", "training-slime");
     this.trainingSlime.body.setSize(18, 18).setOffset(1, 1);
 
@@ -102,8 +124,12 @@ export class GameScene extends Phaser.Scene {
       escape: Phaser.Input.Keyboard.KeyCodes.ESC,
     });
 
-    this.input.keyboard.on("keydown-E", () => this.resolver.resolve(this.getContext()));
-    this.input.keyboard.on("keydown-SPACE", () => this.resolver.resolve(this.getContext()));
+    this.input.keyboard.on("keydown-E", () =>
+      this.resolver.resolve(this.getContext()),
+    );
+    this.input.keyboard.on("keydown-SPACE", () =>
+      this.resolver.resolve(this.getContext()),
+    );
     this.input.keyboard.on("keydown-ESC", () => this.closeDialog());
 
     this.showIntro();
@@ -134,7 +160,8 @@ export class GameScene extends Phaser.Scene {
 
     resolver.register({
       priority: 70,
-      condition: (ctx) => ctx.nearTarget === "crystal" && !this.gameState.get().hasCrystal,
+      condition: (ctx) =>
+        ctx.nearTarget === "crystal" && !this.gameState.get().hasCrystal,
       action: () => this.collectCrystal(),
     });
 
@@ -148,7 +175,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   getContext() {
-    return { isInCombat: this.isInCombat, dialogOpen: this.dialogOpen, nearTarget: this.nearTarget };
+    return {
+      isInCombat: this.isInCombat,
+      dialogOpen: this.dialogOpen,
+      nearTarget: this.nearTarget,
+    };
   }
 
   // ── Scene events ────────────────────────────────────────────────────────────
@@ -167,7 +198,9 @@ export class GameScene extends Phaser.Scene {
     if (!this.combatSystem || !this.combatSystem.isPlayersTurn()) return;
     const target = this.combatSystem.enemies.find((e) => e.isAlive);
     if (!target) return;
-    this.applyCombatSnapshot(this.combatSystem.performAttack(this.playerCombatant.id, target.id));
+    this.applyCombatSnapshot(
+      this.combatSystem.performAttack(this.playerCombatant.id, target.id),
+    );
   }
 
   startCombatEncounter(encounterId) {
@@ -205,14 +238,21 @@ export class GameScene extends Phaser.Scene {
     if (!snapshot.finished) {
       if (!this.combatSystem.isPlayersTurn()) {
         this.time.delayedCall(380, () => {
-          if (!this.combatSystem || this.combatSystem.finished || this.combatSystem.isPlayersTurn()) return;
+          if (
+            !this.combatSystem ||
+            this.combatSystem.finished ||
+            this.combatSystem.isPlayersTurn()
+          )
+            return;
           this.applyCombatSnapshot(this.combatSystem.performEnemyTurn());
         });
       }
       return;
     }
 
-    snapshot.winner === "player" ? this.finishCombatVictory() : this.finishCombatDefeat();
+    snapshot.winner === "player"
+      ? this.finishCombatVictory()
+      : this.finishCombatDefeat();
   }
 
   finishCombatVictory() {
@@ -294,21 +334,28 @@ export class GameScene extends Phaser.Scene {
     this.gameState.setHasCrystal(true);
     this.crystal.destroy();
     this.dialogOpen = true;
-    this.hud.showDialog("Has recogido el cristal de energía. Vuelve con el guardián.");
+    this.hud.showDialog(
+      "Has recogido el cristal de energía. Vuelve con el guardián.",
+    );
     this.refreshHud();
     this.updateHelpText();
     this.cameras.main.flash(250, 120, 200, 255);
   }
 
   spawnCelebration() {
-    const particles = this.add.particles(this.player.x, this.player.y, "crystal", {
-      speed: { min: 30, max: 110 },
-      scale: { start: 0.9, end: 0 },
-      lifespan: 900,
-      quantity: 18,
-      tint: [0xb388ff, 0x4ecdc4, 0xffc857],
-      emitting: false,
-    });
+    const particles = this.add.particles(
+      this.player.x,
+      this.player.y,
+      "crystal",
+      {
+        speed: { min: 30, max: 110 },
+        scale: { start: 0.9, end: 0 },
+        lifespan: 900,
+        quantity: 18,
+        tint: [0xb388ff, 0x4ecdc4, 0xffc857],
+        emitting: false,
+      },
+    );
     particles.explode(24);
   }
 
@@ -323,20 +370,31 @@ export class GameScene extends Phaser.Scene {
 
   refreshHud() {
     const s = this.gameState.get();
-    this.hud.setStatus(buildStatusText({
-      zone: "Campamento Niebla",
-      questState: s.questState,
-      hasCrystal: s.hasCrystal,
-      playerHp: this.playerCombatant.currentHp,
-      playerMaxHp: this.playerCombatant.stats.maxHp,
-      defeatedEnemies: s.defeatedEnemies,
-    }));
+    this.hud.setStatus(
+      buildStatusText({
+        zone: "Campamento Niebla",
+        questState: s.questState,
+        hasCrystal: s.hasCrystal,
+        playerHp: this.playerCombatant.currentHp,
+        playerMaxHp: this.playerCombatant.stats.maxHp,
+        defeatedEnemies: s.defeatedEnemies,
+      }),
+    );
   }
 
   updateHelpText() {
-    if (this.isInCombat) { this.hud.setHelp("Combate: E / ESPACIO para atacar"); return; }
-    if (this.nearTarget === "training-slime") { this.hud.setHelp("Slime detectado: E / ESPACIO para iniciar combate"); return; }
-    if (this.dialogOpen) { this.hud.setHelp("Diálogo: E / ESPACIO para continuar · ESC para cerrar"); return; }
+    if (this.isInCombat) {
+      this.hud.setHelp("Combate: E / ESPACIO para atacar");
+      return;
+    }
+    if (this.nearTarget === "training-slime") {
+      this.hud.setHelp("Slime detectado: E / ESPACIO para iniciar combate");
+      return;
+    }
+    if (this.dialogOpen) {
+      this.hud.setHelp("Diálogo: E / ESPACIO para continuar · ESC para cerrar");
+      return;
+    }
     this.hud.setHelp("Mover: WASD / flechas · Interactuar: E o ESPACIO");
   }
 
@@ -344,9 +402,21 @@ export class GameScene extends Phaser.Scene {
 
   refreshNearbyTarget() {
     this.nearTarget = detectNearbyTarget(this.player, [
-      { sprite: this.guardian, id: "guardian", distance: INTERACTION_DISTANCE.npc },
-      { sprite: this.trainingSlime, id: "training-slime", distance: INTERACTION_DISTANCE.enemy },
-      { sprite: this.crystal, id: "crystal", distance: INTERACTION_DISTANCE.item },
+      {
+        sprite: this.guardian,
+        id: "guardian",
+        distance: INTERACTION_DISTANCE.npc,
+      },
+      {
+        sprite: this.trainingSlime,
+        id: "training-slime",
+        distance: INTERACTION_DISTANCE.enemy,
+      },
+      {
+        sprite: this.crystal,
+        id: "crystal",
+        distance: INTERACTION_DISTANCE.item,
+      },
     ]);
   }
 
@@ -369,13 +439,20 @@ export class GameScene extends Phaser.Scene {
     this.player.setVelocity(vx, vy);
     this.player.body.velocity.normalize().scale(speed);
 
-    if (this.isInCombat) { this.player.setTint(0xffe66d); return; }
+    if (this.isInCombat) {
+      this.player.setTint(0xffe66d);
+      return;
+    }
 
     const s = this.gameState.get();
     this.player.setTint(
       vx !== 0 || vy !== 0
-        ? (s.hasCrystal ? 0xb388ff : 0xffffff)
-        : (s.hasCrystal ? 0xdcc6ff : 0xffffff),
+        ? s.hasCrystal
+          ? 0xb388ff
+          : 0xffffff
+        : s.hasCrystal
+          ? 0xdcc6ff
+          : 0xffffff,
     );
   }
 }

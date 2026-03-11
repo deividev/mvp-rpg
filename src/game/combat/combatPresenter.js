@@ -19,12 +19,18 @@ export function snapshotToHudText(snapshot) {
   );
 
   const actionText = snapshot.finished
-    ? 'Combate resuelto.'
-    : snapshot.activeCombatant?.team === 'player'
-      ? 'Acción disponible: ATACAR (E / ESPACIO)'
-      : 'Turno enemigo...';
+    ? "Combate resuelto."
+    : snapshot.activeCombatant?.team === "player"
+      ? "Acción disponible: ATACAR (E / ESPACIO)"
+      : "Turno enemigo...";
 
-  return ['COMBATE', playerLine, ...enemyLines, actionText, ...snapshot.log].join('\n');
+  return [
+    "COMBATE",
+    playerLine,
+    ...enemyLines,
+    actionText,
+    ...snapshot.log,
+  ].join("\n");
 }
 
 /**
@@ -35,10 +41,12 @@ export function snapshotToHudText(snapshot) {
  * @returns {string}
  */
 export function getQuestLabel(questState, hasCrystal) {
-  if (questState === 'not-started') return 'Hablar con el guardián';
-  if (questState === 'started' && !hasCrystal) return 'Buscar el cristal al este';
-  if (questState === 'started' && hasCrystal) return 'Entregar cristal al guardián';
-  return 'Completada';
+  if (questState === "not-started") return "Hablar con el guardián";
+  if (questState === "started" && !hasCrystal)
+    return "Buscar el cristal al este";
+  if (questState === "started" && hasCrystal)
+    return "Entregar cristal al guardián";
+  return "Completada";
 }
 
 /**
@@ -48,12 +56,19 @@ export function getQuestLabel(questState, hasCrystal) {
  *           playerHp: number, playerMaxHp: number, defeatedEnemies: Set<string> }} opts
  * @returns {string}
  */
-export function buildStatusText({ zone, questState, hasCrystal, playerHp, playerMaxHp, defeatedEnemies }) {
+export function buildStatusText({
+  zone,
+  questState,
+  hasCrystal,
+  playerHp,
+  playerMaxHp,
+  defeatedEnemies,
+}) {
   return [
     `Zona: ${zone}`,
     `Misión: ${getQuestLabel(questState, hasCrystal)}`,
-    `Cristal: ${hasCrystal ? 'Sí' : 'No'}`,
+    `Cristal: ${hasCrystal ? "Sí" : "No"}`,
     `Vida: ${playerHp}/${playerMaxHp}`,
-    `Enemigo: ${defeatedEnemies.has('training-slime') ? 'Slime derrotado' : 'Slime activo'}`,
-  ].join('\n');
+    `Enemigo: ${defeatedEnemies.has("training-slime") ? "Slime derrotado" : "Slime activo"}`,
+  ].join("\n");
 }

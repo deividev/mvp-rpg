@@ -33,6 +33,7 @@ src/game/
 ## Fase 2 — Assets generados por IA
 
 ### Objetivo
+
 Reemplazar los rectángulos de colores por sprites y tiles reales sin contratar
 a un artista, usando modelos de IA de generación de imagen y una herramienta
 de pipeline integrada en el proyecto.
@@ -52,14 +53,38 @@ prompt optimizado para pixel art:
 
 ```json
 {
-  "player-idle":  { "size": [32,32], "prompt": "top-down RPG hero, cyan armor, pixel art 32x32, transparent background, no anti-aliasing" },
-  "npc-guardian": { "size": [32,32], "prompt": "top-down RPG old guardian NPC, yellow cloak, pixel art 32x32, transparent background" },
-  "tile-grass":   { "size": [32,32], "prompt": "top-down RPG grass tile, pixel art 32x32, seamless, no background" },
-  "tile-wall":    { "size": [32,32], "prompt": "top-down RPG stone wall tile, pixel art 32x32, seamless" },
-  "tile-water":   { "size": [32,32], "prompt": "top-down RPG water tile, pixel art 32x32, seamless, animated frame 1 of 4" },
-  "tile-path":    { "size": [32,32], "prompt": "top-down RPG dirt path tile, pixel art 32x32, seamless" },
-  "crystal":      { "size": [14,18], "prompt": "top-down RPG blue energy crystal item, pixel art 14x18, transparent background" },
-  "enemy-slime":  { "size": [20,20], "prompt": "top-down RPG green slime enemy, pixel art 20x20, transparent background" }
+  "player-idle": {
+    "size": [32, 32],
+    "prompt": "top-down RPG hero, cyan armor, pixel art 32x32, transparent background, no anti-aliasing"
+  },
+  "npc-guardian": {
+    "size": [32, 32],
+    "prompt": "top-down RPG old guardian NPC, yellow cloak, pixel art 32x32, transparent background"
+  },
+  "tile-grass": {
+    "size": [32, 32],
+    "prompt": "top-down RPG grass tile, pixel art 32x32, seamless, no background"
+  },
+  "tile-wall": {
+    "size": [32, 32],
+    "prompt": "top-down RPG stone wall tile, pixel art 32x32, seamless"
+  },
+  "tile-water": {
+    "size": [32, 32],
+    "prompt": "top-down RPG water tile, pixel art 32x32, seamless, animated frame 1 of 4"
+  },
+  "tile-path": {
+    "size": [32, 32],
+    "prompt": "top-down RPG dirt path tile, pixel art 32x32, seamless"
+  },
+  "crystal": {
+    "size": [14, 18],
+    "prompt": "top-down RPG blue energy crystal item, pixel art 14x18, transparent background"
+  },
+  "enemy-slime": {
+    "size": [20, 20],
+    "prompt": "top-down RPG green slime enemy, pixel art 20x20, transparent background"
+  }
 }
 ```
 
@@ -81,6 +106,7 @@ Prompt: top-down RPG hero, cyan armor, pixel art 32x32, transparent background, 
 ```
 
 El documento también incluye instrucciones de descarga:
+
 > Descarga cada imagen y guárdala en `tools/raw/` con el nombre exacto indicado.
 
 #### Paso 3 — `tools/process-assets.mjs` (post-procesado local)
@@ -100,6 +126,7 @@ node tools/process-assets.mjs
 Sin conexión a internet, sin clave de API, sin coste adicional.
 
 #### Dependencia única
+
 ```bash
 npm install --save-dev sharp
 ```
@@ -117,18 +144,22 @@ npm install --save-dev sharp
 ```
 
 Añadir a `package.json`:
+
 ```json
 "assets:prompts":  "node tools/generate-prompts.mjs",
 "assets:process":  "node tools/process-assets.mjs"
 ```
 
 ### Integración con BootScene
+
 Modificar `BootScene.js` para que:
+
 - Si existe `public/assets/index.json`, cargue los sprites reales.
 - Si no existe (aún no se han procesado assets), use los placeholders actuales.
 - Así el juego arranca siempre, con o sin assets generados.
 
 ### Tareas de esta fase
+
 - [ ] Crear `tools/assets-manifest.json`
 - [ ] Crear `tools/generate-prompts.mjs`
 - [ ] Crear `tools/process-assets.mjs`
@@ -142,6 +173,7 @@ Modificar `BootScene.js` para que:
 ## Fase 3 — Mecánicas de juego
 
 ### Combate ampliado
+
 - Más acciones por turno: Atacar, Usar objeto, Habilidad especial, Huir.
 - Soporte de múltiples enemigos simultáneos (el presenter y el CombatSystem ya
   están preparados para ello).
@@ -149,15 +181,18 @@ Modificar `BootScene.js` para que:
 - Animación de hit (flash en el sprite atacado).
 
 ### Inventario
+
 - Crear `src/game/inventory/inventoryState.js` (añadir, quitar, listar ítems).
 - Panel de inventario reutilizable usando `createPanel` (preset nuevo `inventory`).
 - Integración con sistema de combate: usar pociones desde el turno del jugador.
 - Ítem de Crystal ya recogible; ampliar con llave, poción, munición.
 
 ### Datos de ítems
+
 - Crear `src/game/inventory/itemData.js` (catálogo data-driven similar a encounterData).
 
 ### Recompensas de combate
+
 - Al ganar un encuentro, `encounterData` puede definir `rewards: [{ itemId, qty }]`.
 - `finishCombatVictory` aplica recompensas al inventario automáticamente.
 
@@ -166,6 +201,7 @@ Modificar `BootScene.js` para que:
 ## Fase 4 — Progresión y persistencia
 
 ### Segunda zona / transición de escena
+
 - Crear `src/game/scenes/Zone2Scene.js` reutilizando `createMapFromAscii` y
   `createInteractionResolver`.
 - Añadir tile de puerta/salida en el mapa de `GameScene` que dispara
@@ -174,6 +210,7 @@ Modificar `BootScene.js` para que:
   través de `gameState`.
 
 ### Guardado local
+
 - Crear `src/game/persistence/saveService.js`:
   - En web: serializa `gameState` a `localStorage`.
   - En Electron: escribe a un fichero JSON en `userData` via IPC.
@@ -181,6 +218,7 @@ Modificar `BootScene.js` para que:
 - Guardado automático al cambiar de zona y al cerrar el juego.
 
 ### Carga de partida
+
 - Pantalla de selección: "Nueva partida / Continuar".
 - Si el archivo de guardado está corrupto, lo elimina y arranca de cero.
 
@@ -189,16 +227,19 @@ Modificar `BootScene.js` para que:
 ## Fase 5 — Pulido y distribución
 
 ### Menú principal
+
 - Crear `src/game/scenes/MenuScene.js`:
   - Título del juego.
   - Opciones: Nueva partida, Continuar (si hay guardado), Ajustes, Salir (solo Electron).
   - Música de menú (loop corto).
 
 ### Pantallas de estado
+
 - Game over con opción de reintentar desde el último guardado.
 - Pantalla de victorla / créditos al completar la zona final.
 
 ### Audio
+
 - Crear `src/game/audio/audioService.js` con helpers `playBgm`, `playSfx`, `stopBgm`.
 - SFX mínimos: paso, interacción, recibir daño, victoria, recoger ítem.
 - BGM: un loop por zona.
@@ -206,12 +247,14 @@ Modificar `BootScene.js` para que:
   el mismo patrón del manifiesto de assets.
 
 ### Build Electron / Windows
+
 - Icono `.ico` para Windows (generado vía herramienta de assets si procede).
 - Nombre final, versión y descripción en `package.json` y `electron-builder.yml`.
 - Firma de código si se distribuye fuera de Steam (opcional en MVP).
 - Pipeline `npm run dist` funcional desde Windows sin ajustes manuales.
 
 ### Steam (opcional, fase posterior)
+
 - Integrar Steamworks SDK a través de `greenworks` o `steamworks.js`.
 - Achievements mínimos (completar la primera misión, derrotar primer enemigo).
 - Cloud saves via Steam Cloud como alternativa a guardado local.
@@ -221,14 +264,14 @@ Modificar `BootScene.js` para que:
 
 ## Convenciones del proyecto
 
-| Concepto | Decisión |
-|---|---|
-| Resolución lógica | 896 × 512 (28 × 16 tiles de 32 px) |
-| Escalado Phaser | `Scale.FIT` + `NO_CENTER` (CSS centra el canvas) |
-| Zoom de cámara | 1 (sin zoom; UI con `scrollFactor(0)` no se deforma) |
-| Fuentes | Monospace en todos los paneles HUD |
-| Módulos | ES Modules con imports relativos explícitos |
-| Estado global | `gameState.js` con subscribe – sin store externo |
-| Encuentros | Data-driven via `encounterData.js` – sin lógica en escena |
-| Assets placeholder | Generados en `BootScene` con primitivas Phaser |
-| Assets reales | Generados manualmente con suscripción IA (ChatGPT Plus / Midjourney / Firefly), procesados localmente con `tools/process-assets.mjs` + `sharp` |
+| Concepto           | Decisión                                                                                                                                       |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Resolución lógica  | 896 × 512 (28 × 16 tiles de 32 px)                                                                                                             |
+| Escalado Phaser    | `Scale.FIT` + `NO_CENTER` (CSS centra el canvas)                                                                                               |
+| Zoom de cámara     | 1 (sin zoom; UI con `scrollFactor(0)` no se deforma)                                                                                           |
+| Fuentes            | Monospace en todos los paneles HUD                                                                                                             |
+| Módulos            | ES Modules con imports relativos explícitos                                                                                                    |
+| Estado global      | `gameState.js` con subscribe – sin store externo                                                                                               |
+| Encuentros         | Data-driven via `encounterData.js` – sin lógica en escena                                                                                      |
+| Assets placeholder | Generados en `BootScene` con primitivas Phaser                                                                                                 |
+| Assets reales      | Generados manualmente con suscripción IA (ChatGPT Plus / Midjourney / Firefly), procesados localmente con `tools/process-assets.mjs` + `sharp` |

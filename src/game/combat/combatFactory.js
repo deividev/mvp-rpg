@@ -1,9 +1,9 @@
-import { createCombatant, createStats } from './combatModels';
+import { createCombatant, createStats } from "./combatModels";
 
 // ─── Type registry ───────────────────────────────────────────────────────────
 // Register every enemy type here.  encounterData.js references these ids.
 export const ENEMY_TYPES = {
-  'slime-verde': () => createSlimeCombatant(),
+  "slime-verde": () => createSlimeCombatant(),
 };
 
 /**
@@ -14,16 +14,14 @@ export const ENEMY_TYPES = {
  * @returns {object[]}
  */
 export function createCombatantsByTypes(types) {
-  return types
-    .map((type) => ENEMY_TYPES[type]?.())
-    .filter(Boolean);
+  return types.map((type) => ENEMY_TYPES[type]?.()).filter(Boolean);
 }
 
 export function createPlayerCombatant() {
   return createCombatant({
-    id: 'player',
-    name: 'Explorador',
-    team: 'player',
+    id: "player",
+    name: "Explorador",
+    team: "player",
     stats: createStats({
       maxHp: 24,
       attack: 7,
@@ -35,9 +33,9 @@ export function createPlayerCombatant() {
 
 export function createSlimeCombatant() {
   return createCombatant({
-    id: 'slime-verde',
-    name: 'Slime verde',
-    team: 'enemy',
+    id: "slime-verde",
+    name: "Slime verde",
+    team: "enemy",
     stats: createStats({
       maxHp: 14,
       attack: 5,
