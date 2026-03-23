@@ -9,6 +9,9 @@ import { createHud } from "../ui/createHud";
 import { createGameState } from "../state/gameState";
 import { createMapFromAscii, detectNearbyTarget } from "../utils/sceneUtils";
 import { createInteractionResolver } from "../utils/interactionResolver";
+import { saveService } from "../services/saveService";
+import { electronBridge } from "../services/electronBridge";
+import { fadeIn, fadeToScene } from "../utils/sceneTransition";
 import {
   TILE,
   GAME_WIDTH,
@@ -54,18 +57,30 @@ export class GameScene extends Phaser.Scene {
     super("GameScene");
   }
 
-  create() {
-    // ── State ──────────────────────────────────────────────────────────────────
-    this.gameState = createGameState();
+  // data.savedData: objeto save cargado por MenuScene (null = nueva partida)
+  create(data = {}) {
+    const saved = data.savedData ?? null;
+
+    // ── State ──────────────────────────────────────────────────────────────
+    this.gameState = createGameState({
+      questState: saved?.questState ?? "not-started",
+      hasCrystal: saved?.hasCrystal ?? false,
+      defeatedEnemies: saved?.defeatedEnemies ?? [],
+    });
     this.dialogOpen = false;
     this.nearTarget = null;
     this.isInCombat = false;
+    this._pauseOpen = false;
     this.playerCombatant = createPlayerCombatant();
     this.combatSystem = null;
     this.combatEnemySprite = null;
     this.activeEncounter = null;
 
-    // ── World ──────────────────────────────────────────────────────────────────
+    if (saved?.playerHp != null) {
+      this.playerCombatant.currentHp = saved.playerHp;
+    }
+
+    // ── World ──────────────────────────────────────────────────────────────
     this.cameras.main.setBounds(0, 0, GAME_WIDTH, GAME_HEIGHT);
     this.physics.world.setBounds(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
@@ -82,34 +97,40 @@ export class GameScene extends Phaser.Scene {
     this.guardian.setData("id", "guardian");
     this.guardian.body.setSize(18, 18).setOffset(1, 1);
 
-    this.crystal = this.crystalGroup.create(
-      20 * TILE + 16,
-      10 * TILE + 16,
-      "crystal",
-    );
-    this.crystal.setData("id", "crystal");
+    // Sólo spawn si el slime no fue derrotado ya en la partida cargada
+    const slimeDefeated = this.gameState.hasDefeated("training-slime");
+    this.trainingSlime = slimeDefeated
+      ? null
+      : this.enemyGroup.create(22 * TILE + 16, 11 * TILE + 16, "enemy");
+    if (this.trainingSlime) {
+      this.trainingSlime.setData("id", "training-slime");
+      this.trainingSlime.body.setSize(18, 18).setOffset(1, 1);
+    }
 
-    this.trainingSlime = this.enemyGroup.create(
-      22 * TILE + 16,
-      11 * TILE + 16,
-      "enemy",
-    );
-    this.trainingSlime.setData("id", "training-slime");
-    this.trainingSlime.body.setSize(18, 18).setOffset(1, 1);
+    // Sólo spawn si el cristal no fue recogido ni la misión completada
+    const crystalGone =
+      this.gameState.get().hasCrystal ||
+      this.gameState.get().questState === "completed";
+    this.crystal = crystalGone
+      ? null
+      : this.crystalGroup.create(20 * TILE + 16, 10 * TILE + 16, "crystal");
+    if (this.crystal) {
+      this.crystal.setData("id", "crystal");
+    }
 
     this.physics.add.collider(this.player, this.walls);
 
-    // ── HUD ────────────────────────────────────────────────────────────────────
+    // ── HUD ────────────────────────────────────────────────────────────────
     this.hud = createHud(this);
     this.refreshHud();
     this.updateHelpText();
 
-    // ── Camera ─────────────────────────────────────────────────────────────────
+    // ── Camera ─────────────────────────────────────────────────────────────
     this.cameras.main.startFollow(this.player, true, CAMERA_LERP, CAMERA_LERP);
     this.cameras.main.roundPixels = true;
     this.cameras.main.setZoom(1);
 
-    // ── Input ──────────────────────────────────────────────────────────────────
+    // ── Input teclado ──────────────────────────────────────────────────────
     this.resolver = this.buildResolver();
 
     this.keys = this.input.keyboard.addKeys({
@@ -130,12 +151,148 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard.on("keydown-SPACE", () =>
       this.resolver.resolve(this.getContext()),
     );
-    this.input.keyboard.on("keydown-ESC", () => this.closeDialog());
+    this.input.keyboard.on("keydown-ESC", () => this._onEsc());
+    this.input.keyboard.on("keydown-F11", () => this._toggleFullScreen());
 
-    this.showIntro();
+    // ── Input mando ────────────────────────────────────────────────────────
+    this.input.gamepad?.on("down", (_pad, button) => {
+      if (button.index === 0) this.resolver.resolve(this.getContext()); // botón A / Cruz
+    });
+
+    // ── Debug overlay (solo en desarrollo) — esquina inferior derecha ─────
+    if (import.meta.env.DEV) {
+      this._debugText = this.add
+        .text(GAME_WIDTH - 4, GAME_HEIGHT - 4, "", {
+          fontFamily: "monospace",
+          fontSize: "11px",
+          color: "#ffff00",
+          backgroundColor: "#00000099",
+          padding: { x: 3, y: 2 },
+        })
+        .setOrigin(1, 1)
+        .setScrollFactor(0)
+        .setDepth(1000);
+    }
+
+    fadeIn(this, 300);
+    // Intro solo en partida nueva (saved === null)
+    if (saved === null) this.showIntro();
   }
 
-  // ── Interaction resolver ────────────────────────────────────────────────────
+  // ── Helpers sistema ────────────────────────────────────────────────────
+
+  async _saveGame() {
+    const s = this.gameState.get();
+    await saveService.save({
+      questState: s.questState,
+      hasCrystal: s.hasCrystal,
+      defeatedEnemies: [...s.defeatedEnemies],
+      playerHp: this.playerCombatant.currentHp,
+    });
+  }
+
+  async _toggleFullScreen() {
+    const current = await electronBridge.getFullScreen();
+    await electronBridge.setFullScreen(!current);
+  }
+
+  // ── ESC: cierra diálogo / pausa ────────────────────────────────────────
+
+  _onEsc() {
+    if (this.isInCombat) return; // ESC ignorado en combate
+    if (this.dialogOpen) {
+      this.closeDialog();
+      return;
+    }
+    if (this._pauseOpen) {
+      this._closePause();
+      return;
+    }
+    this._openPause();
+  }
+
+  _openPause() {
+    if (this._pauseOpen) return;
+    this._pauseOpen = true;
+    this.physics.pause();
+
+    const cx = GAME_WIDTH / 2;
+    const cy = GAME_HEIGHT / 2;
+    const pw = 280,
+      ph = 160;
+    const T = { fontFamily: "monospace" };
+
+    this._pauseCont = this.add.container(0, 0).setDepth(500);
+
+    // Backdrop
+    this._pauseCont.add(
+      this.add
+        .rectangle(cx, cy, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.55)
+        .setScrollFactor(0),
+    );
+    // Panel
+    this._pauseCont.add(
+      this.add
+        .rectangle(cx, cy, pw, ph, 0x0c1e2c, 0.96)
+        .setStrokeStyle(1, 0x2a5068)
+        .setScrollFactor(0),
+    );
+    // Título
+    this._pauseCont.add(
+      this.add
+        .text(cx, cy - ph / 2 + 22, "PAUSA", {
+          ...T,
+          fontSize: "20px",
+          color: "#dde8ee",
+        })
+        .setOrigin(0.5)
+        .setScrollFactor(0),
+    );
+
+    const btnStyle = { ...T, fontSize: "16px", color: "#8ab8cc" };
+    const btnStyleAlt = { ...T, fontSize: "16px", color: "#c07070" };
+
+    // Botón Reanudar
+    const btnResume = this.add
+      .text(cx, cy + 10, "Reanudar  (ESC)", btnStyle)
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setInteractive({ useHandCursor: true });
+    btnResume.on("pointerover", () =>
+      btnResume.setStyle({ ...btnStyle, color: "#ffffff" }),
+    );
+    btnResume.on("pointerout", () => btnResume.setStyle(btnStyle));
+    btnResume.on("pointerdown", () => this._closePause());
+    this._pauseCont.add(btnResume);
+
+    // Botón Menú principal
+    const btnMenu = this.add
+      .text(cx, cy + 48, "Menú principal", btnStyleAlt)
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setInteractive({ useHandCursor: true });
+    btnMenu.on("pointerover", () =>
+      btnMenu.setStyle({ ...btnStyleAlt, color: "#ff8888" }),
+    );
+    btnMenu.on("pointerout", () => btnMenu.setStyle(btnStyleAlt));
+    btnMenu.on("pointerdown", () => this._goToMenu());
+    this._pauseCont.add(btnMenu);
+  }
+
+  _closePause() {
+    if (!this._pauseOpen) return;
+    this._pauseOpen = false;
+    this.physics.resume();
+    this._pauseCont?.destroy();
+    this._pauseCont = null;
+  }
+
+  _goToMenu() {
+    this._pauseOpen = false;
+    this._pauseCont?.destroy();
+    this._pauseCont = null;
+    fadeToScene(this, "MenuScene", {}, 400);
+  }
 
   buildResolver() {
     const resolver = createInteractionResolver();
@@ -260,6 +417,12 @@ export class GameScene extends Phaser.Scene {
     this.isInCombat = false;
     this.gameState.defeatEnemy(encounter.id);
     if (this.combatEnemySprite?.active) this.combatEnemySprite.destroy();
+    if (
+      this.trainingSlime === this.combatEnemySprite ||
+      encounter.id === "training-slime"
+    ) {
+      this.trainingSlime = null;
+    }
     this.combatEnemySprite = null;
     this.combatSystem = null;
     this.activeEncounter = null;
@@ -269,6 +432,7 @@ export class GameScene extends Phaser.Scene {
     this.refreshHud();
     this.updateHelpText();
     this.cameras.main.shake(180, 0.004);
+    this._saveGame();
   }
 
   finishCombatDefeat() {
@@ -288,6 +452,7 @@ export class GameScene extends Phaser.Scene {
     this.refreshHud();
     this.updateHelpText();
     this.cameras.main.flash(250, 255, 80, 80);
+    this._saveGame();
   }
 
   // ── World interactions ──────────────────────────────────────────────────────
@@ -322,6 +487,7 @@ export class GameScene extends Phaser.Scene {
       this.refreshHud();
       this.updateHelpText();
       this.spawnCelebration();
+      this._saveGame();
       return;
     }
 
@@ -333,6 +499,7 @@ export class GameScene extends Phaser.Scene {
   collectCrystal() {
     this.gameState.setHasCrystal(true);
     this.crystal.destroy();
+    this.crystal = null;
     this.dialogOpen = true;
     this.hud.showDialog(
       "Has recogido el cristal de energía. Vuelve con el guardián.",
@@ -340,6 +507,7 @@ export class GameScene extends Phaser.Scene {
     this.refreshHud();
     this.updateHelpText();
     this.cameras.main.flash(250, 120, 200, 255);
+    this._saveGame();
   }
 
   spawnCelebration() {
@@ -398,29 +566,32 @@ export class GameScene extends Phaser.Scene {
     this.hud.setHelp("Mover: WASD / flechas · Interactuar: E o ESPACIO");
   }
 
-  // ── Proximity detection ─────────────────────────────────────────────────────
+  // ── Proximity detection ─────────────────────────────────────────────────
 
   refreshNearbyTarget() {
-    this.nearTarget = detectNearbyTarget(this.player, [
-      {
-        sprite: this.guardian,
-        id: "guardian",
-        distance: INTERACTION_DISTANCE.npc,
-      },
-      {
-        sprite: this.trainingSlime,
-        id: "training-slime",
-        distance: INTERACTION_DISTANCE.enemy,
-      },
-      {
-        sprite: this.crystal,
-        id: "crystal",
-        distance: INTERACTION_DISTANCE.item,
-      },
-    ]);
+    this.nearTarget = detectNearbyTarget(
+      this.player,
+      [
+        {
+          sprite: this.guardian,
+          id: "guardian",
+          distance: INTERACTION_DISTANCE.npc,
+        },
+        this.trainingSlime && {
+          sprite: this.trainingSlime,
+          id: "training-slime",
+          distance: INTERACTION_DISTANCE.enemy,
+        },
+        this.crystal && {
+          sprite: this.crystal,
+          id: "crystal",
+          distance: INTERACTION_DISTANCE.item,
+        },
+      ].filter(Boolean),
+    );
   }
 
-  // ── Update loop ─────────────────────────────────────────────────────────────
+  // ── Update loop ─────────────────────────────────────────────────────────
 
   update() {
     if (!this.isInCombat) this.refreshNearbyTarget();
@@ -430,14 +601,34 @@ export class GameScene extends Phaser.Scene {
     let vx = 0;
     let vy = 0;
 
+    // Teclado
     if (this.keys.left.isDown || this.keys.leftArrow.isDown) vx = -speed;
     else if (this.keys.right.isDown || this.keys.rightArrow.isDown) vx = speed;
-
     if (this.keys.up.isDown || this.keys.upArrow.isDown) vy = -speed;
     else if (this.keys.down.isDown || this.keys.downArrow.isDown) vy = speed;
 
+    // Mando (stick izq + Dpad); se combina con teclado, el mayor gana
+    const gp = this.input.gamepad?.getPad(0);
+    if (gp && speed > 0) {
+      const lx = gp.leftStick?.x ?? 0;
+      const ly = gp.leftStick?.y ?? 0;
+      if (Math.abs(lx) > 0.15) vx = lx * speed;
+      if (Math.abs(ly) > 0.15) vy = ly * speed;
+      if (gp.left) vx = -speed;
+      if (gp.right) vx = speed;
+      if (gp.up) vy = -speed;
+      if (gp.down) vy = speed;
+    }
+
     this.player.setVelocity(vx, vy);
     this.player.body.velocity.normalize().scale(speed);
+
+    // Debug overlay (solo en DEV)
+    if (this._debugText) {
+      this._debugText.setText(
+        `FPS ${Math.floor(this.game.loop.actualFps)} | ${this.scene.key} | x${Math.floor(this.player.x)} y${Math.floor(this.player.y)}`,
+      );
+    }
 
     if (this.isInCombat) {
       this.player.setTint(0xffe66d);
